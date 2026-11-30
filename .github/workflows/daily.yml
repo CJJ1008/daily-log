@@ -1,0 +1,44 @@
+name: daily-log
+
+on:
+  schedule:
+    - cron: "17 2 * * *"   # 每天 02:17 UTC（北京时间 10:17）
+    - cron: "17 9 * * *"   # 备用：09:17 UTC（北京时间 17:17），当天已提交过就跳过
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Append today's entry and commit
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+          cd repo
+          today=$(date -u +%F)
+          touch log.md
+          if grep -q "^- ${today}" log.md; then
+            echo "Already logged ${today}, skipping."
+            exit 0
+          fi
+          git config user.name  "${OWNER}"
+          git config user.email "${OWNER_ID}+${OWNER}@users.noreply.github.com"
+          n=$(( RANDOM % 41 + 10 ))   # 10..50
+          echo "Making ${n} commits for ${today}"
+          for i in $(seq 1 "$n"); do
+            if [ "$i" -eq 1 ]; then
+              echo "- ${today}  $(TZ=Asia/Shanghai date '+%H:%M') CST  (${n} entries)" >> log.md
+            else
+              echo "  - ${today} #${i}" >> log.md
+            fi
+            git add log.md
+            git commit -q -m "log: ${today} #${i}"
+          done
+          git push
