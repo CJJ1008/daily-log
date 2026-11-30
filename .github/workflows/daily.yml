@@ -5,6 +5,11 @@ on:
     - cron: "17 2 * * *"   # 每天 02:17 UTC（北京时间 10:17）
     - cron: "17 9 * * *"   # 备用：09:17 UTC（北京时间 17:17），当天已提交过就跳过
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Commit even if today is already logged"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -18,13 +23,14 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           OWNER_ID: ${{ github.repository_owner_id }}
+          FORCE: ${{ inputs.force }}
         run: |
           set -euo pipefail
           git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
           cd repo
           today=$(date -u +%F)
           touch log.md
-          if grep -q "^- ${today}" log.md; then
+          if [ "${FORCE:-false}" != "true" ] && grep -q "^- ${today}" log.md; then
             echo "Already logged ${today}, skipping."
             exit 0
           fi
